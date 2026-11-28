@@ -62,6 +62,10 @@ if TYPE_CHECKING:
     from snakemake.settings.types import ValidResource
 
 
+# pseudo resource used to limit the number of parallel jobs per group layer
+_PARALLEL_SLOT = "_group_parallel_slot"
+
+
 class GroupResources:
     @classmethod
     def basic_layered(
@@ -71,6 +75,7 @@ class GroupResources:
         run_local: bool,
         additive_resources: Optional[List[str]] = None,
         sortby: Optional[List[str]] = None,
+        max_parallel: Optional[int] = None,
     ) -> Mapping[str, str | int]:
         """Basic implementation of group job resources calculation
 
@@ -126,6 +131,10 @@ class GroupResources:
             across layers.
         sortby : list of str, optional
             Resources by which to sort jobs prior to layer assignment.
+        max_parallel : int, optional
+            Maximum number of jobs per layer, i.e. jobs that run at the same
+            time. With 1, every job gets its own layer: additive resources are
+            summed over all jobs and the others are the max over all jobs.
 
         Returns
         -------
@@ -194,6 +203,11 @@ class GroupResources:
                     )
                 )
 
+            if max_parallel is not None:
+                # every job occupies one of max_parallel slots of a layer
+                for res in job_resources:
+                    res[_PARALLEL_SLOT] = 1
+
             # Set of resource types requested in at least one job
             resource_types = list(set(it.chain(*job_resources)))
             int_resources: Dict[str, List[int]] = {}
@@ -212,7 +226,12 @@ class GroupResources:
 
             # Collect values from global_resources to use as constraints.
             sorted_constraints = {
-                name: constraints.get(name).value for name in int_resources
+                name: (
+                    max_parallel
+                    if name == _PARALLEL_SLOT
+                    else constraints.get(name).value
+                )
+                for name in int_resources
             }
 
             # For now, we are unable to handle a constraint on runtime, so ignore.
@@ -249,6 +268,7 @@ class GroupResources:
 
             # Reassign the combined values from each layer to their resource names
             block_resources.update(dict(zip(int_resources, combined)))
+            block_resources.pop(_PARALLEL_SLOT, None)
 
             blocks.append(block_resources)
 

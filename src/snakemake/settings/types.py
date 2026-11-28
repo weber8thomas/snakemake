@@ -483,6 +483,10 @@ class RemoteExecutionSettings(SettingsBase, RemoteExecutionSettingsExecutorInter
 class GroupSettings(SettingsBase):
     overwrite_groups: Mapping[str, str] = immutables.Map()
     group_components: Mapping[str, int] = immutables.Map()
+    # Maximum number of jobs of a group that run at the same time inside one
+    # group job. Used to size the group: e.g. 1 makes a group of short jobs
+    # request the sum of their runtimes but only the max of cores/memory.
+    group_max_parallel: Mapping[str, int] = immutables.Map()
     local_groupid: str = "local"
 
 

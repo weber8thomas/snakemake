@@ -115,7 +115,12 @@ class SpawnedJobArgsFactory:
             [f"{group}={n}" for group, n in group_settings.group_components.items()],
             skip=not group_settings.group_components,
         )
-        return join_cli_args([groups, group_components])
+        group_max_parallel = format_cli_arg(
+            "--group-max-parallel",
+            [f"{group}={n}" for group, n in group_settings.group_max_parallel.items()],
+            skip=not group_settings.group_max_parallel,
+        )
+        return join_cli_args([groups, group_components, group_max_parallel])
 
     def workflow_property_to_arg(
         self,

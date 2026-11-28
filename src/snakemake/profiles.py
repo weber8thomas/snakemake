@@ -72,6 +72,7 @@ class ProfileConfigFileParser(YAMLConfigFileParser):
                         "config",
                         "groups",
                         "group-components",
+                        "group-max-parallel",
                         "consider-ancient",
                     ):
                         result[key] = format_one_level_dict(value)
