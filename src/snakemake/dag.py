@@ -1776,11 +1776,19 @@ class DAG(DAGExecutorInterface, DAGReportInterface, DAGSchedulerInterface):
             if n_components > 1:
                 for chunk in group_into_chunks(n_components, conn_components):
                     if len(chunk) > 1:
-                        primary = chunk[0]
-                        for secondary in chunk[1:]:
-                            primary.merge(secondary)
-                        for j in primary:
-                            self._group[j] = primary
+                        # Build a new group object instead of merging the chunk
+                        # into chunk[0]: GroupJobFactory caches group objects by
+                        # their jobs, so a mutated chunk[0] is returned again by
+                        # the next update_groups() (run on every postprocess,
+                        # e.g. after each finished job) and merged once more:
+                        # packs grew from N to N*N connected components.
+                        merged = self.group_job_factory.new(
+                            groupid,
+                            chain.from_iterable(c.jobs for c in chunk),
+                            self.workflow.global_resources,
+                        )
+                        for j in merged.jobs:
+                            self._group[j] = merged
 
         for group in self._group.values():
             group.finalize()
