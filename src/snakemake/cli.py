@@ -276,8 +276,11 @@ def parse_groups(args):
     return overwrite_groups
 
 
-def parse_group_components(args):
-    errmsg = "Invalid group components definition: entries have to be defined as GROUP=COMPONENTS pairs (with COMPONENTS being a positive integer)"
+def parse_group_components(args, errmsg=None):
+    errmsg = (
+        errmsg
+        or "Invalid group components definition: entries have to be defined as GROUP=COMPONENTS pairs (with COMPONENTS being a positive integer)"
+    )
     group_components = dict()
     if args is not None:
         for entry in args:
@@ -290,6 +293,11 @@ def parse_group_components(args):
                 raise ValueError(errmsg)
             group_components[group] = count
     return group_components
+
+
+def parse_group_max_parallel(args):
+    errmsg = "Invalid group parallelism definition: entries have to be defined as GROUP=N pairs (with N being a positive integer)"
+    return parse_group_components(args, errmsg=errmsg)
 
 
 def _bool_parser(value):
@@ -1024,6 +1032,22 @@ def get_argument_parser(
             "jobs of the same rule in the same group, although they "
             "are not connected. It can be helpful for putting together "
             "many small jobs or benefitting of shared memory setups.",
+        )
+        group_group.add_argument(
+            "--group-max-parallel",
+            nargs="+",
+            parse_func=parse_group_max_parallel,
+            default=dict(),
+            help="Set the maximum number of jobs of a group that run at the "
+            "same time inside a group job (GROUP=N). The resources of the "
+            "group job are computed accordingly: with N=1, the jobs run one "
+            "after another and the group requests the sum of their runtimes "
+            "but only the maximum of their cores and memory, instead of the "
+            "sum. This is useful to pack many short jobs of the same rule "
+            "(see --group-components) into one cluster job without inflating "
+            "its resource request. Without this setting, all jobs of a "
+            "toposort level of a group are assumed to run in parallel "
+            "(limited only by --resources/--cores).",
         )
         group_report = parser.add_argument_group("REPORTS")
 
@@ -2420,6 +2444,7 @@ def args_to_api(args, parser):
                             ),
                             group_settings=GroupSettings(
                                 group_components=args.group_components,
+                                group_max_parallel=args.group_max_parallel,
                                 overwrite_groups=args.groups,
                                 local_groupid=args.local_groupid,
                             ),

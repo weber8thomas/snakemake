@@ -1494,12 +1494,17 @@ class GroupJob(AbstractJob, GroupJobExecutorInterface, GroupJobSchedulerInterfac
     def resources(self):
         if self._resources is None:
             try:
+                workflow = self.dag.workflow
+                lookup_id = workflow.parent_groupids.get(self.groupid, self.groupid)
                 self._resources = GroupResources.basic_layered(
                     toposorted_jobs=self.toposorted,
                     constraints=self.global_resources,
-                    run_local=self.dag.workflow.local_exec,
+                    run_local=workflow.local_exec,
                     additive_resources=["runtime"],
                     sortby=["runtime"],
+                    max_parallel=workflow.group_settings.group_max_parallel.get(
+                        lookup_id
+                    ),
                 )
             except (WorkflowError, ResourceInsufficiencyError) as err:
                 raise WorkflowError(
